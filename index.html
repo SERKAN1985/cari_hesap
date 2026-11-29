@@ -280,6 +280,7 @@
     <button class="btn" style="border-color:var(--danger);color:var(--danger);" onclick="openFirmaTemizleModal()">🧹 Firma Bazlı Temizle</button>
     <button class="btn" style="border-color:var(--danger);color:var(--danger);" onclick="openTumHareketleriTemizleModal()">🗑️ Tüm Hareketleri Temizle</button>
     <button class="btn" style="background:#5B7A6F;border-color:#5B7A6F;color:#fff;" onclick="openYilSonuDevirModal()">📅 Yıl Sonu Devri</button>
+    <button class="btn" onclick="openFirmaBilgiModal()">🏢 Firma / IBAN Bilgileri</button>
     <button class="btn" onclick="cariHesapRaporuOlustur()">📄 Hesap Hareket Raporu (PDF)</button>
     <button class="btn" onclick="tumMukelleflerRaporuModal()">📋 Tüm Borçlu/Alacaklı Raporu (PDF)</button>
     <button class="btn" onclick="dosyaJsonDisaAktar()">💾 Yedek Al (.json)</button>
@@ -326,6 +327,7 @@
       <option value="10">Ekim</option><option value="11">Kasım</option><option value="12">Aralık</option>
     </select>
     <button class="btn" style="background:#5B7A6F;border-color:#5B7A6F;color:#fff;" onclick="openAySonuDevirModal()">📅 Ay Kapat ve Devret</button>
+    <button class="btn" onclick="openFirmaBilgiModal()">🏢 Firma / IBAN Bilgileri</button>
     <button class="btn" onclick="kasaHareketRaporuOlustur()">📄 Kasa Hareket Raporu (PDF)</button>
     <button class="btn" onclick="exportKasaExcel()">📊 Excel'e Aktar</button>
     <button class="btn" style="border-color:var(--danger);color:var(--danger);" onclick="openKasaTemizleModal()">🗑️ Kasayı Temizle</button>
@@ -852,6 +854,7 @@ async function kasaHareketRaporuOlustur(){
 
   const icHtml = `
     <div style="font-family:'Segoe UI', Arial, sans-serif; color:#1B2430; padding:36px; background:#fff;">
+      ${firmaBaslikHtml()}
       <h1 style="font-size:20px;margin:0 0 4px;">Kasa Hareket Raporu</h1>
       <div style="color:#5B6672;font-size:13px;margin-bottom:22px;line-height:1.5;">Dönem: <strong>${donemEtiketi}</strong><br>Rapor Tarihi: ${bugun}</div>
       <table style="width:100%;border-collapse:collapse;font-size:12.5px;">
@@ -1473,6 +1476,75 @@ function dosyaJsonIceAktar(event){
   event.target.value = '';
 }
 
+/* ------------ Firma / IBAN bilgileri (raporların başlık ve alt bilgisinde kullanılır) ------------ */
+function firmaBilgisi(){
+  return Object.assign({unvan:'',vergiDairesi:'',vergiNo:'',adres:'',telefon:'',eposta:'',hesapSahibi:'',banka1:'',iban1:'',banka2:'',iban2:''}, DB.firmaBilgi||{});
+}
+function ibanBicimle(v){
+  const t = String(v||'').replace(/\s+/g,'').toUpperCase();
+  return t.replace(/(.{4})/g,'$1 ').trim();
+}
+function openFirmaBilgiModal(){
+  const b = firmaBilgisi();
+  renderModal(`
+    <h3>🏢 Firma / IBAN Bilgileri</h3>
+    <p style="font-size:12.5px;color:var(--ink-soft);margin:-6px 0 14px;">Bu bilgiler PDF raporların başında (firma) ve sonunda (IBAN) otomatik yer alır. Boş bıraktığınız alanlar raporda görünmez.</p>
+    <div class="field"><label>Firma / Büro Ünvanı</label><input id="f-firmaUnvan" value="${esc(b.unvan)}" placeholder="Örn. Çetin Mali Müşavirlik"></div>
+    <div class="field"><label>Vergi Dairesi</label><input id="f-firmaVd" value="${esc(b.vergiDairesi)}"></div>
+    <div class="field"><label>Vergi No / T.C. Kimlik No</label><input id="f-firmaVno" value="${esc(b.vergiNo)}"></div>
+    <div class="field"><label>Adres</label><input id="f-firmaAdres" value="${esc(b.adres)}"></div>
+    <div class="field"><label>Telefon</label><input id="f-firmaTel" value="${esc(b.telefon)}"></div>
+    <div class="field"><label>E-posta</label><input id="f-firmaEposta" value="${esc(b.eposta)}"></div>
+    <div class="field"><label>IBAN Hesap Sahibi</label><input id="f-firmaHesapSahibi" value="${esc(b.hesapSahibi)}" placeholder="Boşsa firma ünvanı kullanılır"></div>
+    <div class="field"><label>Banka 1</label><input id="f-firmaBanka1" value="${esc(b.banka1)}" placeholder="Örn. Ziraat Bankası"></div>
+    <div class="field"><label>IBAN 1</label><input id="f-firmaIban1" value="${esc(b.iban1)}" placeholder="TR00 0000 0000 0000 0000 0000 00"></div>
+    <div class="field"><label>Banka 2 (opsiyonel)</label><input id="f-firmaBanka2" value="${esc(b.banka2)}"></div>
+    <div class="field"><label>IBAN 2 (opsiyonel)</label><input id="f-firmaIban2" value="${esc(b.iban2)}"></div>
+    <div class="modal-actions">
+      <button class="btn" onclick="closeModal()">Vazgeç</button>
+      <button class="btn primary" onclick="saveFirmaBilgi()">Kaydet</button>
+    </div>
+  `);
+}
+function saveFirmaBilgi(){
+  const b = {
+    unvan: val('f-firmaUnvan'), vergiDairesi: val('f-firmaVd'), vergiNo: val('f-firmaVno'),
+    adres: val('f-firmaAdres'), telefon: val('f-firmaTel'), eposta: val('f-firmaEposta'),
+    hesapSahibi: val('f-firmaHesapSahibi'),
+    banka1: val('f-firmaBanka1'), iban1: ibanBicimle(val('f-firmaIban1')),
+    banka2: val('f-firmaBanka2'), iban2: ibanBicimle(val('f-firmaIban2'))
+  };
+  const gecersiz = [b.iban1,b.iban2].filter(i=>i && i.replace(/\s/g,'').length!==26);
+  if(gecersiz.length && !confirm('IBAN 26 karakter (TR + 24 rakam) olmalıdır. Yine de kaydedilsin mi?')) return;
+  DB.firmaBilgi = b;
+  kaydet();
+  closeModal();
+  document.getElementById('status-msg').textContent = 'Firma bilgileri kaydedildi';
+}
+function firmaBaslikHtml(){
+  const b = firmaBilgisi();
+  const satir1 = [b.vergiDairesi && `V.D.: ${esc(b.vergiDairesi)}`, b.vergiNo && `V.No: ${esc(b.vergiNo)}`].filter(Boolean).join(' · ');
+  const satir2 = [b.telefon && `Tel: ${esc(b.telefon)}`, b.eposta && esc(b.eposta)].filter(Boolean).join(' · ');
+  if(!b.unvan && !satir1 && !b.adres && !satir2) return '';
+  return `<div style="border-bottom:2px solid #1B2430;padding-bottom:12px;margin-bottom:18px;line-height:1.5;">
+    ${b.unvan?`<div style="font-size:17px;font-weight:700;">${esc(b.unvan)}</div>`:''}
+    ${satir1?`<div style="font-size:12px;color:#5B6672;">${satir1}</div>`:''}
+    ${b.adres?`<div style="font-size:12px;color:#5B6672;">${esc(b.adres)}</div>`:''}
+    ${satir2?`<div style="font-size:12px;color:#5B6672;">${satir2}</div>`:''}
+  </div>`;
+}
+function firmaIbanHtml(){
+  const b = firmaBilgisi();
+  const hesaplar = [[b.banka1,b.iban1],[b.banka2,b.iban2]].filter(h=>h[1]);
+  if(!hesaplar.length) return '';
+  const sahip = b.hesapSahibi || b.unvan;
+  return `<div style="margin-top:30px;padding:12px 14px;border:1px solid #D8D4C8;border-radius:6px;background:#FAF9F5;font-size:12.5px;line-height:1.7;">
+    <div style="font-weight:700;margin-bottom:2px;">Ödeme Bilgileri</div>
+    ${sahip?`<div>Hesap Sahibi: <strong>${esc(sahip)}</strong></div>`:''}
+    ${hesaplar.map(h=>`<div>${h[0]?esc(h[0])+' — ':''}IBAN: <strong style="font-family:'IBM Plex Mono',monospace;">${esc(h[1])}</strong></div>`).join('')}
+  </div>`;
+}
+
 /* ------------ Hesap Hareket Raporu (yazdırma penceresi üzerinden PDF) ------------ */
 async function cariHesapRaporuOlustur(mukellefParam){
   const f = mukellefParam || aktifMukellefFiltre || '';
@@ -1506,6 +1578,7 @@ async function cariHesapRaporuOlustur(mukellefParam){
 
   const icHtml = `
     <div style="font-family:'Segoe UI', Arial, sans-serif; color:#1B2430; padding:36px; background:#fff;">
+      ${firmaBaslikHtml()}
       <h1 style="font-size:20px;margin:0 0 4px;">Cari Hesap Hareket Raporu</h1>
       <div style="color:#5B6672;font-size:13px;margin-bottom:22px;line-height:1.5;"><strong>${esc(f)}</strong> — Dönem: <strong>${donemEtiketi}</strong><br>Rapor Tarihi: ${bugun}</div>
       <table style="width:100%;border-collapse:collapse;font-size:12.5px;">
@@ -1523,7 +1596,8 @@ async function cariHesapRaporuOlustur(mukellefParam){
         <div style="display:flex;justify-content:space-between;padding:4px 0;"><span>${yilF?'Dönem ':''}Toplam Alacak</span><span>${fmtMoney(toplamAlacakTutari)}</span></div>
         <div style="display:flex;justify-content:space-between;padding:7px 0 0;margin-top:5px;font-size:14.5px;font-weight:700;border-top:2px solid #1B2430;"><span>Kalan Bakiye</span><span>${fmtMoney(sonBakiye)}</span></div>
       </div>
-      <div style="margin-top:44px;font-size:11px;color:#9FADB8;">Bu rapor Cari Hesap Takip tarafından ${bugun} tarihinde otomatik oluşturulmuştur.</div>
+      ${firmaIbanHtml()}
+      <div style="margin-top:30px;font-size:11px;color:#9FADB8;">Bu rapor Cari Hesap Takip tarafından ${bugun} tarihinde otomatik oluşturulmuştur.</div>
     </div>`;
 
   document.getElementById('status-msg').textContent = 'PDF oluşturuluyor…';
@@ -1617,6 +1691,7 @@ async function tumMukelleflerRaporuOlustur(){
 
   const icHtml = `
     <div style="font-family:'Segoe UI', Arial, sans-serif; color:#1B2430; padding:36px; background:#fff;">
+      ${firmaBaslikHtml()}
       <h1 style="font-size:20px;margin:0 0 4px;">${esc(baslik)}</h1>
       <div style="color:#5B6672;font-size:13px;margin-bottom:22px;">Rapor Tarihi: ${bugun} · Toplam ${ozet.length} mükellef${aciklamaFiltre?` · Açıklama filtresi: "${esc(aciklamaFiltre)}"`:''}</div>
       ${govde}
@@ -1625,7 +1700,8 @@ async function tumMukelleflerRaporuOlustur(){
         <div style="display:flex;justify-content:space-between;padding:4px 0;"><span>Toplam Alacak (genel)</span><span>${fmtMoney(toplamAlacak)}</span></div>
         <div style="display:flex;justify-content:space-between;padding:7px 0 0;margin-top:5px;font-size:14.5px;font-weight:700;border-top:2px solid #1B2430;"><span>Genel Bakiye</span><span>${fmtMoney(genelBakiye)}</span></div>
       </div>
-      <div style="margin-top:40px;font-size:11px;color:#9FADB8;">Bu rapor Cari Hesap Takip tarafından ${bugun} tarihinde otomatik oluşturulmuştur.</div>
+      ${firmaIbanHtml()}
+      <div style="margin-top:30px;font-size:11px;color:#9FADB8;">Bu rapor Cari Hesap Takip tarafından ${bugun} tarihinde otomatik oluşturulmuştur.</div>
     </div>`;
 
   document.getElementById('status-msg').textContent = 'PDF oluşturuluyor…';
