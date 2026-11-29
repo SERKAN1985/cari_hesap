@@ -1,8 +1,8 @@
-const CACHE_ADI = 'cari-hesap-cache-v1';
-const DOSYALAR = ['./cari-hesap.html', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
+const CACHE_ADI = 'cari-hesap-cache-v3';
+const DOSYALAR = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(CACHE_ADI).then(cache => cache.addAll(DOSYALAR)));
+  e.waitUntil(caches.open(CACHE_ADI).then(cache => cache.addAll(DOSYALAR)).catch(()=>{}));
   self.skipWaiting();
 });
 
@@ -15,8 +15,16 @@ self.addEventListener('activate', (e) => {
   self.clients.claim();
 });
 
+// Önce internetten al (hep güncel sürüm), internet yoksa önbellekten aç
 self.addEventListener('fetch', (e) => {
+  if (e.request.method !== 'GET') return;
   e.respondWith(
-    caches.match(e.request).then(yanit => yanit || fetch(e.request))
+    fetch(e.request).then(yanit => {
+      if (yanit && yanit.ok && new URL(e.request.url).origin === location.origin) {
+        const kopya = yanit.clone();
+        caches.open(CACHE_ADI).then(c => c.put(e.request, kopya));
+      }
+      return yanit;
+    }).catch(() => caches.match(e.request))
   );
 });
